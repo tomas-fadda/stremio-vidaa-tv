@@ -96,6 +96,36 @@
       "note": "withHTMLSubtitles: wire the single retry into the catch handler when no fallbackUrl is available or before emitting LOAD_FAILED.",
       "find": "})).catch((function(t){y===n.id&&(i||\"string\"!=typeof n.fallbackUrl?function(e){m.emit(\"error\",e),e.critical&&(_(\"unload\"),r.dispatch({type:\"command\",commandName:\"unload\"}))}(Object.assign({},o.WITH_HTML_SUBTITLES.LOAD_FAILED,{error:t,track:n,critical:!1})):e(n,!0))}))}(n)",
       "replace": "})).catch((function(t){y===n.id&&(i||\"string\"!=typeof n.fallbackUrl?!_vr?setTimeout((function(){y===n.id&&e(n,i,!0)}),400):function(e){m.emit(\"error\",e),e.critical&&(_(\"unload\"),r.dispatch({type:\"command\",commandName:\"unload\"}))}(Object.assign({},o.WITH_HTML_SUBTITLES.LOAD_FAILED,{error:t,track:n,critical:!1})):e(n,!0,!1))}))}(n)"
+    },
+    {
+      "note": "VidaaVideo timeupdate: keep embedded subtitle HTML overlay synced on timeupdate in addition to cuechange (some VIDAA WebViews skip cuechange events on MKV streams).",
+      "find": "r.ontimeupdate=function(){m(\"time\")},r.ondurationchange",
+      "replace": "r.ontimeupdate=function(){m(\"time\"),f()},r.ondurationchange"
+    },
+    {
+      "note": "VidaaVideo f(): fix cue line 100 -> 90 (line 100 can clip cues off-screen) and render embedded activeCues directly into the existing overlay div `o` when cues are exposed to JS (switching the track to hidden so native ::cue never double-renders).",
+      "find": "function f(){Array.from(r.textTracks).forEach((function(e){Array.from(e.cues||[]).forEach((function(e){e.snapToLines=!1,e.line=100}))}))}",
+      "replace": "function f(){var _tr=r.textTracks?Array.from(r.textTracks):[],_pk=r.__vidaaSubPickedId,_at=null;for(var _i=0;_i<_tr.length;_i++){var _t=_tr[_i],_cs=_t.cues||[];if(_pk&&\"EMBEDDED_\"+String(_i)===_pk){_at=_t;if(_cs.length&&\"showing\"===_t.mode)_t.mode=\"hidden\"}for(var _j=0;_j<_cs.length;_j++){try{_cs[_j].snapToLines=!1,_cs[_j].line=90}catch(e){}}}var _ac=_at&&_at.activeCues,_txt=\"\";if(_ac&&_ac.length){var _ls=[];for(var _k=0;_k<_ac.length;_k++){var _ct=_ac[_k]&&_ac[_k].text;if(_ct)_ls.push(String(_ct).replace(/\\{\\\\[^}\\r\\n]*\\}/g,\"\"))}_txt=_ls.join(\"\\n\")}if(o.__vidaaEmbTxt===_txt)return;o.__vidaaEmbTxt=_txt;for(;o.hasChildNodes();)o.removeChild(o.lastChild);if(_txt){o.style.bottom=\"5%\",o.style.pointerEvents=\"none\";var _sp=document.createElement(\"span\"),_sc=window.screen720p?1.538:1;_sp.textContent=_txt,_sp.style.display=\"inline-block\",_sp.style.padding=\"0.2em 0.45em\",_sp.style.whiteSpace=\"pre-wrap\",_sp.style.fontSize=Math.floor(4*_sc)+\"vmin\",_sp.style.color=\"rgb(255, 255, 255)\",_sp.style.backgroundColor=\"rgba(0, 0, 0, 0.35)\",_sp.style.borderRadius=\"4px\",_sp.style.textShadow=\"-0.15rem -0.15rem 0.15rem #222, 0 -0.15rem 0.15rem #222, 0.15rem -0.15rem 0.15rem #222, -0.15rem 0 0.15rem #222, 0.15rem 0 0.15rem #222, -0.15rem 0.15rem 0.15rem #222, 0 0.15rem 0.15rem #222, 0.15rem 0.15rem 0.15rem #222\",o.appendChild(_sp)}}"
+    },
+    {
+      "note": "VidaaVideo selectedSubtitlesTrackId getter: recognize both showing and hidden modes for the picked track (since f() switches JS-readable tracks to hidden to draw them in the HTML overlay).",
+      "find": "case\"selectedSubtitlesTrackId\":return null===c?null:Array.from(r.textTracks).reduce((function(e,t,r){return null===e&&\"showing\"===t.mode?\"EMBEDDED_\"+String(r):e}),null);",
+      "replace": "case\"selectedSubtitlesTrackId\":return null===c?null:r.__vidaaSubPickedId||Array.from(r.textTracks).reduce((function(e,t,r){return null===e&&(\"showing\"===t.mode||\"hidden\"===t.mode)?\"EMBEDDED_\"+String(r):e}),null);"
+    },
+    {
+      "note": "VidaaVideo onaddtrack: preserve the picked track mode (hidden if cues are already exposed, otherwise showing) instead of flipping it back to showing.",
+      "find": "if(r.__vidaaSubPickedId)_tr.forEach((function(e,t){e.mode=\"EMBEDDED_\"+String(t)===r.__vidaaSubPickedId?\"showing\":\"disabled\"}));",
+      "replace": "if(r.__vidaaSubPickedId)_tr.forEach((function(e,t){var _m=\"EMBEDDED_\"+String(t)===r.__vidaaSubPickedId;e.mode=_m?e.cues&&e.cues.length?\"hidden\":\"showing\":\"disabled\",_m&&(e.oncuechange=f)}));"
+    },
+    {
+      "note": "VidaaVideo selectedSubtitlesTrackId setter: attach oncuechange immediately, bounce track mode to force cue evaluation on VIDAA WebViews, and call f() immediately to render any active cue right away.",
+      "find": "case\"selectedSubtitlesTrackId\":if(null!==c){r.__vidaaSubPickedId=t||null,Array.from(r.textTracks).forEach((function(e){e.mode=\"disabled\"})),Array.from(r.textTracks).forEach((function(e,r){\"EMBEDDED_\"+String(r)===t&&(e.mode=\"showing\")}));var n=h(\"subtitlesTracks\").find((function(e){return e.id===t}));n&&(m(\"selectedSubtitlesTrackId\"),l.emit(\"subtitlesTrackLoaded\",n))}break;",
+      "replace": "case\"selectedSubtitlesTrackId\":if(null!==c){r.__vidaaSubPickedId=t||null,Array.from(r.textTracks).forEach((function(e,idx){e.oncuechange=null;var _m=\"EMBEDDED_\"+String(idx)===t;e.mode=_m?\"hidden\":\"disabled\",_m&&(e.oncuechange=f,setTimeout((function(){r.__vidaaSubPickedId===t&&!(e.cues&&e.cues.length)&&(e.mode=\"showing\"),f()}),60))})),f();var n=h(\"subtitlesTracks\").find((function(e){return e.id===t}));m(\"selectedSubtitlesTrackId\"),n&&l.emit(\"subtitlesTrackLoaded\",n)}break;"
+    },
+    {
+      "note": "VidaaVideo unload: clear the embedded HTML subtitle overlay div `o`.",
+      "find": "case\"unload\":r.__vidaaSubPickedId=null,r.textTracks&&(r.textTracks.onaddtrack=null),r.audioTracks&&(r.audioTracks.onaddtrack=null),c=null",
+      "replace": "case\"unload\":r.__vidaaSubPickedId=null,o.__vidaaEmbTxt=\"\",o&&(o.textContent=\"\"),r.textTracks&&(r.textTracks.onaddtrack=null),r.audioTracks&&(r.audioTracks.onaddtrack=null),c=null"
     }
   ],
   "fixTrailingNewline": "ensure"
