@@ -62,6 +62,11 @@
             score += window.__vidaaAudio51Score(name);
         }
 
+        // Dolby Vision (MKV) preference over HDR (opt-in via Settings > Vidaa TV)
+        if (RT.store.getBool('stremio_prioritize_dolby_vision', false) && window.__vidaaDvScore) {
+            score += window.__vidaaDvScore(name);
+        }
+
         // Prefer streams with a URL (playable)
         if (stream.url || stream.ytId || stream.externalUrl) score += 0.5;
 

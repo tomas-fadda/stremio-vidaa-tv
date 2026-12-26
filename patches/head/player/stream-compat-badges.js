@@ -54,8 +54,11 @@
             return { code: 'heavy-remux-warn', label: '\u26a0 Heavy Remux (>25GB)', color: '#fbbf24' };
         }
 
-        if (isMkv && (hasDv || hasHdr)) {
-            return { code: 'mkv-hdr-ok', label: '\u2713 MKV HDR/DV', color: '#4ade80' };
+        if (isMkv && hasDv) {
+            return { code: 'mkv-hdr-ok', label: '\u2713 MKV Dolby Vision', color: '#c084fc' };
+        }
+        if (isMkv && hasHdr) {
+            return { code: 'mkv-hdr-ok', label: '\u2713 MKV HDR', color: '#4ade80' };
         }
 
         var isHevc = S && S.isHevc ? S.isHevc(lower) : /hevc|x265|h\.?265/.test(lower);
@@ -123,7 +126,7 @@
                     badge.style.cssText = 'font-size:1.05rem;font-weight:600;line-height:1.2;margin-top:0.15rem;white-space:nowrap;';
                     details.appendChild(badge);
                 }
-                if (badge.getAttribute('data-code') !== verdict.code) {
+                if (badge.getAttribute('data-code') !== verdict.code || badge.textContent !== verdict.label) {
                     badge.setAttribute('data-code', verdict.code);
                     badge.textContent = verdict.label;
                     badge.style.color = verdict.color;
