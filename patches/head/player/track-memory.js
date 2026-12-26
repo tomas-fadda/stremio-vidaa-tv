@@ -35,6 +35,7 @@
     var log = RT.logger('track-memory');
     var LS_ENABLED = 'stremio_series_track_memory';
     var LS_CHOICE = 'stremio_series_track_choice';
+    var LS_AUDIO_ORIG = 'stremio_default_audio_original';
 
     function isEnabled() {
         return RT.store.getBool(LS_ENABLED, true);
@@ -99,17 +100,24 @@
         var out = settings;
         try {
             var c = settings && choiceFor(playerState);
-            if (c && (c.sub || c.audio)) {
+            var forceOrigAudio = settings && RT.store.getBool(LS_AUDIO_ORIG, false) && !(c && c.audio);
+            if ((c && (c.sub || c.audio)) || forceOrigAudio) {
                 out = {};
                 for (var k in settings) if (Object.prototype.hasOwnProperty.call(settings, k)) out[k] = settings[k];
-                if (c.sub && c.sub.off) {
+                if (c && c.sub && c.sub.off) {
                     // Both null is what makes Theater switch subtitles off.
                     out.subtitlesLanguage = null;
                     out.secondarySubtitlesLanguage = null;
-                } else if (c.sub && c.sub.lang) {
+                } else if (c && c.sub && c.sub.lang) {
                     out.subtitlesLanguage = c.sub.lang;
                 }
-                if (c.audio && c.audio.lang) out.audioLanguage = c.audio.lang;
+                if (c && c.audio && c.audio.lang) {
+                    out.audioLanguage = c.audio.lang;
+                } else if (forceOrigAudio) {
+                    // null leaves track 0 (the stream's original audio) selected.
+                    out.audioLanguage = null;
+                    out.secondaryAudioLanguage = null;
+                }
             }
             preferred.first = (out && out.subtitlesLanguage) || (settings && settings.subtitlesLanguage) || null;
             preferred.second = (out && out.secondarySubtitlesLanguage) || null;
@@ -189,6 +197,73 @@
         return rank;
     };
 
+    // Extract concise audio format & channel info (e.g. "DDP 5.1 · ATMOS", "TRUEHD 7.1")
+    // from a track label or from the stream filename/description.
+    function parseAudioTag(rawText) {
+        var t = String(rawText || '').toLowerCase();
+        if (!t) return null;
+        var parts = [];
+        if (/\btruehd\b/.test(t)) parts.push('TrueHD');
+        else if (/\bdts[\s._-]*hd(?:[\s._-]*ma)?\b/.test(t)) parts.push('DTS-HD MA');
+        else if (/\bdts[\s._-]*x\b/.test(t)) parts.push('DTS:X');
+        else if (/\bddp\b|\be[\s._-]*ac[\s._-]*3\b|\bdd\+/.test(t)) parts.push('DDP');
+        else if (/\bdd\s*5[.\s]?1\b|\bac[\s._-]*3\b|dolby\s*digital/.test(t)) parts.push('DD/AC3');
+        else if (/\bdts\b/.test(t)) parts.push('DTS');
+        else if (/\baac\b/.test(t)) parts.push('AAC');
+        else if (/\bflac\b/.test(t)) parts.push('FLAC');
+        else if (/\bopus\b/.test(t)) parts.push('Opus');
+        else if (/\blpcm\b|\bpcm\b/.test(t)) parts.push('PCM');
+
+        if (/\b7[.\s]?1\b/.test(t)) parts.push('7.1');
+        else if (/\b5[.\s]?1\b/.test(t)) parts.push('5.1');
+        else if (/\b2[.\s]?0\b|\bstereo\b|\best[eé]reo\b/.test(t)) parts.push('2.0');
+
+        if (/\batmos\b/.test(t)) parts.push('Atmos');
+        return parts.length ? parts.join(' ') : null;
+    }
+
+    function streamTextOf(playerState, videoState) {
+        var parts = [];
+        function addStream(st) {
+            if (!st) return;
+            if (st.name) parts.push(st.name);
+            if (st.title) parts.push(st.title);
+            if (st.description) parts.push(st.description);
+            if (st.behaviorHints && st.behaviorHints.filename) parts.push(st.behaviorHints.filename);
+            if (st.url) parts.push(st.url);
+        }
+        try { addStream(playerState && playerState.selected && playerState.selected.stream); } catch (e) {}
+        try { addStream(videoState && videoState.stream); } catch (e) {}
+        try {
+            var si = window.__STREAM_INFO__;
+            if (si) {
+                if (si.audioCodec) parts.push(si.audioCodec);
+                if (si.audioChannels) parts.push(String(si.audioChannels));
+                if (si.filename) parts.push(si.filename);
+            }
+        } catch (e) {}
+        return parts.join(' ');
+    }
+
+    window.__vidaaParseAudioTag = parseAudioTag;
+
+    window.__vidaaFormatAudioOption = function(item, rawTrack, idx, total, playerState, videoState) {
+        var baseLabel = (item && item.label) || 'UNKNOWN';
+        var rawLabel = rawTrack && typeof rawTrack.label === 'string' ? rawTrack.label.replace(/^\s+|\s+$/g, '') : '';
+        var label = baseLabel;
+        if (rawLabel && rawLabel.length > baseLabel.length && rawLabel.toLowerCase() !== baseLabel.toLowerCase()) {
+            // Preserve descriptive embedded labels (e.g. "English (DDP 5.1 Atmos)").
+            label = rawLabel;
+        }
+        var tag = parseAudioTag(rawLabel);
+        if (!tag && (total === 1 || idx === 0)) {
+            // VIDAA browsers rarely expose per-track codec on audioTracks[i].label;
+            // pull format/channels from the stream metadata for single or primary track.
+            tag = parseAudioTag(streamTextOf(playerState, videoState));
+        }
+        return { label: label, tag: tag || null };
+    };
+
     window.__vidaaTrackMemory = {
         choice: readChoice,
         forget: function() { RT.store.remove(LS_CHOICE); }
@@ -204,6 +279,13 @@
             onToggle: function(nowEnabled) {
                 if (!nowEnabled) RT.store.remove(LS_CHOICE);
             }
+        });
+        window.__registerCommunityToggle({
+            id: 'default-audio-original-toggle',
+            lsKey: LS_AUDIO_ORIG,
+            defaultValue: false,
+            title: 'Default Audio: Original',
+            description: 'Keep the stream original audio track (track 0) by default while keeping your subtitle language preference'
         });
     }
 })();

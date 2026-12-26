@@ -41,6 +41,7 @@
                 var fullLabel = '';
                 if (sub.filename) fullLabel = sub.filename;
                 else if (sub.title) fullLabel = sub.title;
+                else if (sub.label && sub.label !== sub.lang) fullLabel = sub.label;
                 else if (sub.lang) fullLabel = sub.lang;
                 if (fullLabel) {
                     // Clean up filename: remove extension, replace dots/underscores
@@ -55,11 +56,44 @@
     // Expose for debugging and diagnostics
     window.__fullSubLabels = fullSubLabels;
 
-    var DISPLAY_MAX = 60;
+    var DISPLAY_MAX = 160;
 
     function displayFor(full) {
-        return full.length > DISPLAY_MAX ? full.substring(0, DISPLAY_MAX - 3) + '...' : full;
+        if (full.length <= DISPLAY_MAX) return full;
+        // Preserve both the start AND the end so release tags (HMAX/AMZN/BluRay/WEB-DL)
+        // at the end of SubDL filenames stay visible.
+        var headLen = 72;
+        var tailLen = DISPLAY_MAX - headLen - 3;
+        return full.substring(0, headLen) + ' \u2026 ' + full.substring(full.length - tailLen);
     }
+
+    // Override Theater's single-line ellipsis on expanded subtitle rows so the
+    // full SubDL release name wraps cleanly and never clips the ending.
+    (function injectWrapStyle() {
+        try {
+            if (document.getElementById('vidaa-full-sub-label-style')) return;
+            var st = document.createElement('style');
+            st.id = 'vidaa-full-sub-label-style';
+            st.textContent =
+                '[data-full-label] [class*="label-"],' +
+                '[class*="menu-"] [class*="option-"] [class*="label-"]{' +
+                'white-space:normal !important;' +
+                'word-break:break-word !important;' +
+                'overflow-wrap:anywhere !important;' +
+                'text-overflow:clip !important;' +
+                'overflow:visible !important;' +
+                'line-height:1.25 !important;' +
+                'font-size:0.9em !important;' +
+                '}' +
+                '[class*="menu-"] [class*="option-"]{' +
+                'height:auto !important;' +
+                'min-height:2.8rem !important;' +
+                'padding-top:0.45rem !important;' +
+                'padding-bottom:0.45rem !important;' +
+                '}';
+            (document.head || document.documentElement).appendChild(st);
+        } catch (e) {}
+    })();
 
     function patchRows() {
         if (Object.keys(fullSubLabels).length === 0) return;
