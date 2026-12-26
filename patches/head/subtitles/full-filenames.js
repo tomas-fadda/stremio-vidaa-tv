@@ -76,40 +76,39 @@
             st.id = 'vidaa-full-sub-label-style';
             st.textContent =
                 '[class*="player-"] [class*="menu-"] [class*="option-"]{' +
-                'width:min(56rem,88vw) !important;' +
-                'max-width:88vw !important;' +
+                'width:auto !important;' +
+                'min-width:25rem !important;' +
+                'max-width:86vw !important;' +
                 'height:auto !important;' +
                 'min-height:4.5rem !important;' +
-                'padding:0.75rem 1.5rem !important;' +
-                'flex-wrap:wrap !important;' +
+                'padding-top:0.65rem !important;' +
+                'padding-bottom:0.65rem !important;' +
+                'flex-wrap:nowrap !important;' +
                 'align-items:center !important;' +
-                'gap:0.4rem 0.9rem !important;' +
                 '}' +
                 '[data-full-label] [class*="label-"],' +
                 '[class*="player-"] [class*="menu-"] [class*="option-"] [class*="label-"]{' +
-                'flex:1 1 auto !important;' +
+                'flex:1 0 auto !important;' +
                 'white-space:normal !important;' +
                 'word-break:break-word !important;' +
-                'overflow-wrap:anywhere !important;' +
                 'text-overflow:clip !important;' +
                 'overflow:visible !important;' +
                 'line-height:1.25 !important;' +
                 '}' +
                 '[class*="player-"] [class*="menu-"] [class*="option-"] [class*="tag-"]{' +
-                'flex:1 1 100% !important;' +
-                'max-width:100% !important;' +
-                'width:auto !important;' +
+                'flex:0 1 auto !important;' +
+                'max-width:54rem !important;' +
+                'width:fit-content !important;' +
                 'height:auto !important;' +
-                'min-height:1.8rem !important;' +
+                'min-height:2rem !important;' +
                 'line-height:1.35 !important;' +
-                'font-size:1.0rem !important;' +
+                'font-size:0.95rem !important;' +
                 'white-space:normal !important;' +
                 'word-break:break-word !important;' +
                 'overflow-wrap:anywhere !important;' +
                 'text-overflow:clip !important;' +
                 'overflow:visible !important;' +
                 'padding:0.35rem 0.75rem !important;' +
-                'margin-left:0 !important;' +
                 'text-align:left !important;' +
                 '}';
             (document.head || document.documentElement).appendChild(st);
