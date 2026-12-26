@@ -75,21 +75,42 @@
             var st = document.createElement('style');
             st.id = 'vidaa-full-sub-label-style';
             st.textContent =
+                '[class*="player-"] [class*="menu-"] [class*="option-"]{' +
+                'width:min(56rem,88vw) !important;' +
+                'max-width:88vw !important;' +
+                'height:auto !important;' +
+                'min-height:4.5rem !important;' +
+                'padding:0.75rem 1.5rem !important;' +
+                'flex-wrap:wrap !important;' +
+                'align-items:center !important;' +
+                'gap:0.4rem 0.9rem !important;' +
+                '}' +
                 '[data-full-label] [class*="label-"],' +
-                '[class*="menu-"] [class*="option-"] [class*="label-"]{' +
+                '[class*="player-"] [class*="menu-"] [class*="option-"] [class*="label-"]{' +
+                'flex:1 1 auto !important;' +
                 'white-space:normal !important;' +
                 'word-break:break-word !important;' +
                 'overflow-wrap:anywhere !important;' +
                 'text-overflow:clip !important;' +
                 'overflow:visible !important;' +
                 'line-height:1.25 !important;' +
-                'font-size:0.9em !important;' +
                 '}' +
-                '[class*="menu-"] [class*="option-"]{' +
+                '[class*="player-"] [class*="menu-"] [class*="option-"] [class*="tag-"]{' +
+                'flex:1 1 100% !important;' +
+                'max-width:100% !important;' +
+                'width:auto !important;' +
                 'height:auto !important;' +
-                'min-height:2.8rem !important;' +
-                'padding-top:0.45rem !important;' +
-                'padding-bottom:0.45rem !important;' +
+                'min-height:1.8rem !important;' +
+                'line-height:1.35 !important;' +
+                'font-size:1.0rem !important;' +
+                'white-space:normal !important;' +
+                'word-break:break-word !important;' +
+                'overflow-wrap:anywhere !important;' +
+                'text-overflow:clip !important;' +
+                'overflow:visible !important;' +
+                'padding:0.35rem 0.75rem !important;' +
+                'margin-left:0 !important;' +
+                'text-align:left !important;' +
                 '}';
             (document.head || document.documentElement).appendChild(st);
         } catch (e) {}
