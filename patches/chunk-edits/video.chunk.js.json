@@ -61,6 +61,41 @@
       "note": "HTML subtitles: a subtitle listed on the stream itself (stream.subtitles) needs string id, lang and label or the engine silently drops it, and addons often send only url and lang. Default the missing fields so the track is offered.",
       "find": "Object.assign({},e,{origin:\"EXCLUSIVE\",exclusive:!0,embedded:!1})",
       "replace": "Object.assign({},e,{id:\"string\"==typeof e.id?e.id:String(e.url),lang:\"string\"==typeof e.lang?e.lang:\"unknown\",label:\"string\"==typeof e.label?e.label:\"string\"==typeof e.lang?e.lang:\"Subtitles\",origin:\"EXCLUSIVE\",exclusive:!0,embedded:!1})"
+    },
+    {
+      "note": "VidaaVideo onaddtrack: do not wipe out an already-selected embedded subtitle track when additional text tracks arrive later in an MKV stream. Track the user selection on r.__vidaaSubPickedId and restore it instead of blindly disabling every track.",
+      "find": "r.textTracks&&(r.textTracks.onaddtrack=function(){setTimeout((function(){Array.from(r.textTracks).forEach((function(e,t){t||(e.mode=\"showing\")})),setTimeout((function(){Array.from(r.textTracks).forEach((function(e){e.mode=\"disabled\"})),setTimeout((function(){m(\"subtitlesTracks\"),m(\"selectedSubtitlesTrackId\")}))}))}))})",
+      "replace": "r.textTracks&&(r.textTracks.onaddtrack=function(){setTimeout((function(){var _tr=Array.from(r.textTracks);if(r.__vidaaSubPickedId||_tr.some((function(e){return\"showing\"===e.mode}))){if(r.__vidaaSubPickedId)_tr.forEach((function(e,t){e.mode=\"EMBEDDED_\"+String(t)===r.__vidaaSubPickedId?\"showing\":\"disabled\"}));return m(\"subtitlesTracks\"),void m(\"selectedSubtitlesTrackId\")}_tr.forEach((function(e,t){t||(e.mode=\"showing\")})),setTimeout((function(){Array.from(r.textTracks).forEach((function(e,t){e.mode=r.__vidaaSubPickedId&&\"EMBEDDED_\"+String(t)===r.__vidaaSubPickedId?\"showing\":\"disabled\"})),setTimeout((function(){m(\"subtitlesTracks\"),m(\"selectedSubtitlesTrackId\")}))}))}))})"
+    },
+    {
+      "note": "VidaaVideo selectedSubtitlesTrackId: remember the picked embedded track id on r.__vidaaSubPickedId so late onaddtrack events preserve it (and clearing to NONE removes it).",
+      "find": "case\"selectedSubtitlesTrackId\":if(null!==c){Array.from(r.textTracks).forEach((function(e){e.mode=\"disabled\"})),Array.from(r.textTracks).forEach((function(e,r){\"EMBEDDED_\"+String(r)===t&&(e.mode=\"showing\")}));",
+      "replace": "case\"selectedSubtitlesTrackId\":if(null!==c){r.__vidaaSubPickedId=t||null,Array.from(r.textTracks).forEach((function(e){e.mode=\"disabled\"})),Array.from(r.textTracks).forEach((function(e,r){\"EMBEDDED_\"+String(r)===t&&(e.mode=\"showing\")}));"
+    },
+    {
+      "note": "VidaaVideo unload: clear the remembered embedded subtitle track id so the next stream starts fresh.",
+      "find": "case\"unload\":r.textTracks&&(r.textTracks.onaddtrack=null),r.audioTracks&&(r.audioTracks.onaddtrack=null),c=null",
+      "replace": "case\"unload\":r.__vidaaSubPickedId=null,r.textTracks&&(r.textTracks.onaddtrack=null),r.audioTracks&&(r.audioTracks.onaddtrack=null),c=null"
+    },
+    {
+      "note": "withStreamingServer addExtraSubtitlesTracks: skip routing external subtitles through /subtitles.vtt?from=... when no streaming server is online (otherwise every subtitle tries a dead server like 127.0.0.1:11470 first and stalls before falling back to the real URL).",
+      "find": "url:\"string\"==typeof e.url?i.resolve(m.streamingServerURL,\"/subtitles.vtt?\"+new URLSearchParams([[\"from\",e.url]]).toString()):e.url",
+      "replace": "url:\"string\"==typeof e.url&&!(window.__SERVER_HEALTH__&&\"online\"!==window.__SERVER_HEALTH__.status)?i.resolve(m.streamingServerURL,\"/subtitles.vtt?\"+new URLSearchParams([[\"from\",e.url]]).toString()):e.url"
+    },
+    {
+      "note": "withHTMLSubtitles: add an 8s AbortController timeout to external subtitle fetches so a slow or hung addon/server never leaves subtitles silently blank forever.",
+      "find": "if(\"string\"==typeof r)return fetch(r).then((function(e){if(e.ok)return _vd?e.arrayBuffer().then((function(e){return _vd(e,_vl)})):e.text();throw new Error(e.status+\" (\"+e.statusText+\")\")}))",
+      "replace": "if(\"string\"==typeof r)return function(){var _sc=\"undefined\"!=typeof AbortController?new AbortController:null,_st=setTimeout((function(){_sc&&_sc.abort()}),8e3);return fetch(r,_sc?{signal:_sc.signal}:{}).then((function(e){if(clearTimeout(_st),e.ok)return _vd?e.arrayBuffer().then((function(e){return _vd(e,_vl)})):e.text();throw new Error(e.status+\" (\"+e.statusText+\")\")}),(function(e){throw clearTimeout(_st),e}))}()"
+    },
+    {
+      "note": "withHTMLSubtitles: retry a failed/timed-out subtitle fetch once (after 400ms) before falling back to fallbackUrl or reporting LOAD_FAILED.",
+      "find": "function e(t,i){(function(e,t){",
+      "replace": "function e(t,i,_vr){(function(e,t){"
+    },
+    {
+      "note": "withHTMLSubtitles: wire the single retry into the catch handler when no fallbackUrl is available or before emitting LOAD_FAILED.",
+      "find": "})).catch((function(t){y===n.id&&(i||\"string\"!=typeof n.fallbackUrl?function(e){m.emit(\"error\",e),e.critical&&(_(\"unload\"),r.dispatch({type:\"command\",commandName:\"unload\"}))}(Object.assign({},o.WITH_HTML_SUBTITLES.LOAD_FAILED,{error:t,track:n,critical:!1})):e(n,!0))}))}(n)",
+      "replace": "})).catch((function(t){y===n.id&&(i||\"string\"!=typeof n.fallbackUrl?!_vr?setTimeout((function(){y===n.id&&e(n,i,!0)}),400):function(e){m.emit(\"error\",e),e.critical&&(_(\"unload\"),r.dispatch({type:\"command\",commandName:\"unload\"}))}(Object.assign({},o.WITH_HTML_SUBTITLES.LOAD_FAILED,{error:t,track:n,critical:!1})):e(n,!0,!1))}))}(n)"
     }
   ],
   "fixTrailingNewline": "ensure"
