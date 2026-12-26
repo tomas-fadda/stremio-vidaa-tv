@@ -33,8 +33,8 @@
         else score += 2; // unknown defaults to 720p-ish
 
         // Source scoring — debrid/cached indicators
-        if (name.indexOf('[rd+]') !== -1 || name.indexOf('[rd]') !== -1 || name.indexOf('cached') !== -1 || name.indexOf('[pm+]') !== -1 || name.indexOf('[ad+]') !== -1) score += 3;
-        else if (name.indexOf('debrid') !== -1 || name.indexOf('[rd') !== -1 || name.indexOf('[pm') !== -1 || name.indexOf('[ad') !== -1) score += 1;
+        if (name.indexOf('[rd+]') !== -1 || name.indexOf('[rd]') !== -1 || name.indexOf('[tb+]') !== -1 || name.indexOf('cached') !== -1 || name.indexOf('[pm+]') !== -1 || name.indexOf('[ad+]') !== -1) score += 3;
+        else if (name.indexOf('debrid') !== -1 || name.indexOf('[rd') !== -1 || name.indexOf('[tb') !== -1 || name.indexOf('[pm') !== -1 || name.indexOf('[ad') !== -1) score += 1;
 
         // HDR penalty on basic TVs (optional — keep it neutral)
         if (name.indexOf('hdr') !== -1 || name.indexOf('dv') !== -1 || name.indexOf('dolby vision') !== -1) score += 0;
@@ -55,6 +55,11 @@
         // Seeds for torrent streams
         if (stream.seeds !== undefined && stream.seeds > 0) {
             score += Math.min(stream.seeds / 50, 2); // cap at +2
+        }
+
+        // Optical 5.1 audio preference (opt-in via Settings > Vidaa TV)
+        if (RT.store.getBool('stremio_prioritize_51_audio', false) && window.__vidaaAudio51Score) {
+            score += window.__vidaaAudio51Score(name);
         }
 
         // Prefer streams with a URL (playable)

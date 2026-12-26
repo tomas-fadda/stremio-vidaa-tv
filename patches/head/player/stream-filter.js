@@ -31,6 +31,47 @@
     var KEY_MP4_DV = 'stremio_hide_mp4_dv_streams';
     var KEY_CAM = 'stremio_hide_cam_streams';
     var KEY_WORDS = 'stremio_stream_hide_words';
+    var KEY_PRIO_51 = 'stremio_prioritize_51_audio';
+
+    var RE_HD_AUDIO = /\btruehd\b|\bdts[\s._-]*hd\b|\bdts[\s._-]*x\b/;
+    var RE_OPTICAL_51 = /\bddp\s*5[.\s]?1\b|\be[\s._-]*ac[\s._-]*3\b|\bdd\+?\s*5[.\s]?1\b|\bac[\s._-]*3\b|dolby\s*digital|\bdts\b/;
+    var RE_AAC_51 = /\baac[\s._-]*5[.\s]?1\b/;
+    var RE_STEREO = /\b2[.\s]?0\b|\bstereo\b|\baac[\s._-]*2[.\s]?0\b/;
+    var RE_CACHED = /\[rd\+\]|\[tb\+\]|\[pm\+\]|\[ad\+\]|\bcached\b|\binstant\b/;
+
+    function audio51Rank(t) {
+        if (RE_HD_AUDIO.test(t)) return 2;
+        if (RE_OPTICAL_51.test(t)) return 0;
+        if (RE_AAC_51.test(t)) return 2;
+        if (RE_STEREO.test(t)) return 3;
+        return 1;
+    }
+
+    function streamPriorityKey(stream) {
+        var t = textOf(stream);
+        var cachedRank = RE_CACHED.test(t) ? 0 : 1;
+        return cachedRank * 10 + audio51Rank(t);
+    }
+
+    function sortByOptical51(list) {
+        var indexed = [];
+        for (var i = 0; i < list.length; i++) {
+            indexed.push({ s: list[i], k: streamPriorityKey(list[i]), i: i });
+        }
+        indexed.sort(function(a, b) {
+            return (a.k - b.k) || (a.i - b.i);
+        });
+        var out = [];
+        for (var j = 0; j < indexed.length; j++) out.push(indexed[j].s);
+        return out;
+    }
+
+    window.__vidaaAudio51Score = function(text) {
+        var r = audio51Rank(String(text || '').toLowerCase());
+        if (r === 0) return 1.5;
+        if (r === 1) return 0;
+        return -1;
+    };
 
     var RE_AV1 = /\bav1\b/;
     var RE_DV = /\bdv\b|dolby\s*vision|dovi/;
@@ -53,12 +94,13 @@
             av1: RT.store.getBool(KEY_AV1, false),
             mp4dv: RT.store.getBool(KEY_MP4_DV, false),
             cam: RT.store.getBool(KEY_CAM, false),
-            words: words()
+            words: words(),
+            prio51: RT.store.getBool(KEY_PRIO_51, false)
         };
     }
 
     function active(r) {
-        return r.av1 || r.mp4dv || r.cam || r.words.length > 0;
+        return r.av1 || r.mp4dv || r.cam || r.words.length > 0 || r.prio51;
     }
 
     function textOf(stream) {
@@ -101,13 +143,21 @@
                 if (hidden(c.content[i], r)) removed++; else list.push(c.content[i]);
             }
             kept += list.length;
-            if (list.length === c.content.length) { out.push(group); continue; }
+            var changed = list.length !== c.content.length;
+            if (r.prio51 && list.length > 1) {
+                var sorted = sortByOptical51(list);
+                for (var si = 0; si < sorted.length; si++) {
+                    if (sorted[si] !== list[si]) { changed = true; break; }
+                }
+                list = sorted;
+            }
+            if (!changed) { out.push(group); continue; }
             var copy = {};
             for (var k in group) if (Object.prototype.hasOwnProperty.call(group, k)) copy[k] = group[k];
             copy.content = { type: 'Ready', content: list };
             out.push(copy);
         }
-        if (removed === 0) return groups;
+        if (removed === 0 && !r.prio51) return groups;
         if (kept === 0) {
             log('Filter would hide all ' + removed + ' streams; showing them');
             return groups;
@@ -143,6 +193,13 @@
             defaultValue: false,
             title: 'Hide Cinema Recordings',
             description: 'Leave CAM, Telesync and Telecine copies out of the stream list'
+        });
+        window.__registerCommunityToggle({
+            id: 'prioritize-51-audio-toggle',
+            lsKey: KEY_PRIO_51,
+            defaultValue: false,
+            title: 'Prioritize 5.1 Optical Audio',
+            description: 'Sort DDP 5.1 / DD 5.1 / AC3 / DTS streams first for optical 5.1 receivers (keeps cached links on top)'
         });
     }
 })();

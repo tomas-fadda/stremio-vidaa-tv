@@ -67,10 +67,29 @@
         return null;
     }
 
+    function classifyAudioCompatibility(rawText) {
+        var lower = String(rawText || '').toLowerCase();
+        if (!lower) return null;
+        if (/\btruehd\b|\bdts[\s._-]*hd\b|\bdts[\s._-]*x\b/.test(lower)) {
+            return { code: 'audio-hd-warn', label: '\u26a0 Audio HD (TrueHD/DTS-HD)', color: '#fbbf24' };
+        }
+        if (/\bddp\s*5[.\s]?1\b|\be[\s._-]*ac[\s._-]*3\b|\bdd\+?\s*5[.\s]?1\b|\bac[\s._-]*3\b|dolby\s*digital|\bdts\b/.test(lower)) {
+            return { code: 'audio-51-ok', label: '\u2713 5.1 \u00d3ptico', color: '#4ade80' };
+        }
+        if (/\baac[\s._-]*5[.\s]?1\b/.test(lower)) {
+            return { code: 'audio-aac51-warn', label: '\u26a0 AAC 5.1 (puede bajar a 2.0)', color: '#fbbf24' };
+        }
+        if (/\b2[.\s]?0\b|\bstereo\b|\baac[\s._-]*2[.\s]?0\b/.test(lower)) {
+            return { code: 'audio-stereo', label: '2.0 Est\u00e9reo', color: '#94a3b8' };
+        }
+        return null;
+    }
+
     window.__classifyStreamCompatibility = classifyStreamCompatibility;
+    window.__classifyAudioCompatibility = classifyAudioCompatibility;
 
     function clearBadges() {
-        var existing = document.querySelectorAll('.vidaa-compat-badge');
+        var existing = document.querySelectorAll('.vidaa-compat-badge, .vidaa-audio-badge');
         for (var i = 0; i < existing.length; i++) {
             if (existing[i].parentNode) existing[i].parentNode.removeChild(existing[i]);
         }
@@ -93,21 +112,38 @@
 
             var combined = ((nameEl ? nameEl.textContent : '') + ' ' + (descEl.textContent || '')).replace(/^\s+|\s+$/g, '');
             var verdict = classifyStreamCompatibility(combined, serverUp);
+            var audioVerdict = classifyAudioCompatibility(combined);
             var badge = details.querySelector('.vidaa-compat-badge');
             if (!verdict) {
                 if (badge && badge.parentNode) badge.parentNode.removeChild(badge);
-                continue;
+            } else {
+                if (!badge) {
+                    badge = document.createElement('div');
+                    badge.className = 'vidaa-compat-badge';
+                    badge.style.cssText = 'font-size:1.05rem;font-weight:600;line-height:1.2;margin-top:0.15rem;white-space:nowrap;';
+                    details.appendChild(badge);
+                }
+                if (badge.getAttribute('data-code') !== verdict.code) {
+                    badge.setAttribute('data-code', verdict.code);
+                    badge.textContent = verdict.label;
+                    badge.style.color = verdict.color;
+                }
             }
-            if (!badge) {
-                badge = document.createElement('div');
-                badge.className = 'vidaa-compat-badge';
-                badge.style.cssText = 'font-size:1.05rem;font-weight:600;line-height:1.2;margin-top:0.15rem;white-space:nowrap;';
-                details.appendChild(badge);
-            }
-            if (badge.getAttribute('data-code') !== verdict.code) {
-                badge.setAttribute('data-code', verdict.code);
-                badge.textContent = verdict.label;
-                badge.style.color = verdict.color;
+            var audioBadge = details.querySelector('.vidaa-audio-badge');
+            if (!audioVerdict) {
+                if (audioBadge && audioBadge.parentNode) audioBadge.parentNode.removeChild(audioBadge);
+            } else {
+                if (!audioBadge) {
+                    audioBadge = document.createElement('div');
+                    audioBadge.className = 'vidaa-audio-badge';
+                    audioBadge.style.cssText = 'font-size:1.0rem;font-weight:600;line-height:1.2;margin-top:0.1rem;white-space:nowrap;';
+                    details.appendChild(audioBadge);
+                }
+                if (audioBadge.getAttribute('data-code') !== audioVerdict.code) {
+                    audioBadge.setAttribute('data-code', audioVerdict.code);
+                    audioBadge.textContent = audioVerdict.label;
+                    audioBadge.style.color = audioVerdict.color;
+                }
             }
         }
     }

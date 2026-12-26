@@ -146,6 +146,37 @@
     }
     window.__vidaaSameLang = sameLang;
 
+    // Prioritize external addon subtitles (SubDL first) over EMBEDDED MKV tracks,
+    // while keeping EMBEDDED tracks intact at the bottom of each language group.
+    window.__vidaaIsSubDL = function(track) {
+        if (!track) return false;
+        var s = ((track.origin || '') + ' ' + (track.tag || '') + ' ' + (track.label || '') + ' ' + (track.id || '') + ' ' + (track.url || '')).toLowerCase();
+        return s.indexOf('subdl') !== -1;
+    };
+
+    window.__vidaaPickExternalSub = function(tracks, lang, matchFn) {
+        if (!Array.isArray(tracks) || !tracks.length) return null;
+        var firstMatch = null;
+        for (var i = 0; i < tracks.length; i++) {
+            var tr = tracks[i];
+            if (!tr || !matchFn(tr, lang)) continue;
+            if (window.__vidaaIsSubDL(tr)) return tr;
+            if (!firstMatch) firstMatch = tr;
+        }
+        return firstMatch;
+    };
+
+    window.__vidaaSortExternalSubs = function(items) {
+        if (!Array.isArray(items) || items.length < 2) return items;
+        var subdl = [];
+        var other = [];
+        for (var i = 0; i < items.length; i++) {
+            if (window.__vidaaIsSubDL(items[i])) subdl.push(items[i]);
+            else other.push(items[i]);
+        }
+        return subdl.concat(other);
+    };
+
     window.__vidaaSubGroupRank = function(group) {
         var options = (group && group.options) || [];
         var rank = 2;
